@@ -8,7 +8,7 @@
 // reports the full version, so this script downloads each new release and runs it.
 //
 // Usage: node scripts/update-solar-builds.mjs <out> [--all]
-//   --all  checks all releases again, also the ones that the published list already has
+//   --all  checks all releases again and publishes the result, also if the list did not change
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,22 +21,24 @@ const LIST_URL = "https://storage.googleapis.com/solar-dev-binary/list.json";
 const PLATFORM = "x86_64-unknown-linux-musl";
 const VERSION_REGEX = /^\d+\.\d+\.\d+\+commit\.([0-9a-f]{8})\.solar\.(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
 
-export const SOURCES = [
-  {
-    repo: "paradigmxyz/solar",
-    // The first release that the Sourcify server supports
-    minTag: "v0.3.0",
-    asset: () => `solar-${PLATFORM}.tar.gz`,
-    binary: `solar-${PLATFORM}/solar`,
-  },
-  {
-    repo: "foundry-rs/foundry",
-    // The first release that ships a solar binary
-    minTag: "v1.9.0",
-    asset: (tag) => `foundry_${tag}_alpine_amd64.tar.gz`,
-    binary: "solar",
-  },
-];
+const SOLAR = {
+  repo: "paradigmxyz/solar",
+  // The first release that the Sourcify server supports
+  minTag: "v0.3.0",
+  asset: () => `solar-${PLATFORM}.tar.gz`,
+  binary: `solar-${PLATFORM}/solar`,
+};
+
+const FOUNDRY = {
+  repo: "foundry-rs/foundry",
+  // The first release that ships a solar binary
+  minTag: "v1.9.0",
+  asset: (tag) => `foundry_${tag}_alpine_amd64.tar.gz`,
+  binary: "solar",
+};
+
+// Solar goes first, because addBuild compares the Foundry builds with the Solar releases
+export const SOURCES = [SOLAR, FOUNDRY];
 
 /** Compares x.y.z versions, with or without a v prefix. A prerelease sorts before its release. */
 export function compareVersions(a, b) {
@@ -76,6 +78,10 @@ export function addBuild(list, source, tag, build) {
   const isDevelopmentBuild = build.solarVersion.includes("-");
   const builds = [...list.builds];
   if (!builds.some(({ version }) => version === build.version)) {
+    // The server downloads a version without a suffix from the Solar releases, where this build is missing
+    if (!isDevelopmentBuild && source !== SOLAR) {
+      throw new Error(`${build.version} is not a Solar release, so the server cannot compile with it`);
+    }
     builds.push({ version: build.version, ...(isDevelopmentBuild && { foundryRelease: tag }) });
   }
   const solarVersion = ({ version }) => version.split(".solar.")[1];
@@ -125,7 +131,8 @@ async function main() {
   mkdirSync(path.join(out, "solar"), { recursive: true });
 
   const published = await fetchPublishedList();
-  let list = process.argv.includes("--all") ? { ...published, checkedReleases: [] } : published;
+  const checkAll = process.argv.includes("--all");
+  let list = checkAll ? { ...published, checkedReleases: [] } : published;
   const headers = process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : undefined;
   let failed = false;
 
@@ -139,8 +146,8 @@ async function main() {
         const binary = await downloadBinary(source, release, dir);
         const build = readVersion(binary);
         const isDevelopmentBuild = build.solarVersion.includes("-");
-        if (isDevelopmentBuild) copyFileSync(binary, path.join(out, "solar", bucketFileName(build)));
         list = addBuild(list, source, release.tag_name, build);
+        if (isDevelopmentBuild) copyFileSync(binary, path.join(out, "solar", bucketFileName(build)));
         console.log(`${name}: ${build.version}${isDevelopmentBuild ? " (needs a copy in the bucket)" : ""}`);
       } catch (error) {
         // Not marked as checked, so the next run tries it again. The other releases still go through.
@@ -152,11 +159,11 @@ async function main() {
     }
   }
 
-  const changed = JSON.stringify(list) !== JSON.stringify(published);
+  const publish = checkAll || JSON.stringify(list) !== JSON.stringify(published);
   writeFileSync(path.join(out, "list.json"), `${JSON.stringify(list, null, 2)}\n`);
-  console.log(changed ? readFileSync(path.join(out, "list.json"), "utf8") : "No new builds");
+  console.log(publish ? readFileSync(path.join(out, "list.json"), "utf8") : "No new builds");
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `changed=${changed}\nfailed=${failed}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `publish=${publish}\nfailed=${failed}\n`);
   }
 }
 

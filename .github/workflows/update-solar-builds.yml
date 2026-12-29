@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       all:
-        description: "Check all releases again"
+        description: "Check all releases again and upload missing builds"
         type: boolean
         default: false
   # Checks all releases but publishes nothing
@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
-      changed: ${{ steps.update.outputs.changed }}
+      publish: ${{ steps.update.outputs.publish }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -50,7 +50,7 @@ jobs:
           ALL: ${{ (inputs.all || github.event_name == 'pull_request') && '--all' || '' }}
 
       - name: Keep the files for the publish job
-        if: steps.update.outputs.changed == 'true'
+        if: steps.update.outputs.publish == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: solar-builds
@@ -64,7 +64,7 @@ jobs:
   publish:
     needs: collect
     # Also after a failed release check, to publish the releases that passed
-    if: ${{ !cancelled() && needs.collect.outputs.changed == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/staging' }}
+    if: ${{ !cancelled() && needs.collect.outputs.publish == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/staging' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -106,4 +106,4 @@ npm run typecheck
 - `list.json`: the versions that the compiler picker shows. The app fetches it on page load.
 - `solar/`: the builds that Foundry ships but Solar did not release. The Sourcify server downloads them from there to compile.
 
-A new version needs no pull request and no deployment. To check for new releases right away, run the workflow by hand. Set "Check all releases again" to rebuild the full list.
+A new version needs no pull request and no deployment. To check for new releases right away, run the workflow by hand. Set "Check all releases again and upload missing builds" if a build is missing from the bucket. This covers the latest 100 releases of each repository, for Foundry about 3 months because of its daily nightly releases. It keeps the versions that are already in the list, so to remove one, edit `list.json` in the bucket.

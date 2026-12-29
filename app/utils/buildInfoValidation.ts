@@ -110,12 +110,12 @@ export function extractCompilerVersion(
   if (buildInfo.solcVersion) {
     const shortVersion = buildInfo.solcVersion;
     
-    // Try to find a version that starts with this short version
+    // Compare up to the commit, because 0.8.39 also starts with 0.8.3
     const match = availableVersions.find(v => {
       if ('version' in v) {
-        return (v as SolidityVersion).version.startsWith(shortVersion);
+        return (v as SolidityVersion).version.startsWith(shortVersion + '+commit');
       } else {
-        return (v as VyperVersion).longVersion.startsWith(shortVersion);
+        return (v as VyperVersion).longVersion.startsWith(shortVersion + '+commit');
       }
     });
     

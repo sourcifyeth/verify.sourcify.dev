@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseBuildInfoFile } from "./buildInfoValidation";
 
-const solcVersions = ["0.8.39+commit.ce47f2c8", "0.8.38+commit.1835d247"].map((version) => ({
+const solcVersions = ["0.8.39+commit.ce47f2c8", "0.8.38+commit.1835d247", "0.8.3+commit.8d00100c"].map((version) => ({
   version,
   filename: `soljson-v${version}.js`,
   isNightly: false,
@@ -35,6 +35,8 @@ describe("parseBuildInfoFile", () => {
     expect(parse("0.8.38+commit.1835d247").compilerVersion).toBe("0.8.38+commit.1835d247");
     // Forge adds the platform of a native solc
     expect(parse("0.8.39+commit.ce47f2c8.Linux.gcc").compilerVersion).toBe("0.8.39+commit.ce47f2c8");
+    // 0.8.39 also starts with 0.8.3
+    expect(parse("0.8.3+commit.8d00100c.Linux.gcc").compilerVersion).toBe("0.8.3+commit.8d00100c");
   });
 
   it("passes on only the fields of the standard JSON input", () => {

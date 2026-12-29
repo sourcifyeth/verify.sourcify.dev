@@ -78,6 +78,24 @@ describe("addBuild", () => {
   });
 });
 
+describe("addBuild for a Foundry build that is not a Solar release", () => {
+  const list = addBuild(empty, solar, "v0.3.1", parseVersionOutput(output("0.8.39+commit.a849fe3d.solar.0.3.1")));
+  const add = (version) => addBuild(list, foundry, "v1.12.0", parseVersionOutput(output(version)));
+
+  it("rejects a version without a suffix, because the server looks for it in the Solar releases", () => {
+    // Another commit than the Solar release
+    expect(() => add("0.8.39+commit.12345678.solar.0.3.1")).toThrow("not a Solar release");
+    expect(() => add("0.8.40+commit.12345678.solar.0.4.0")).toThrow("not a Solar release");
+  });
+
+  it("accepts a development build", () => {
+    expect(add("0.8.40+commit.12345678.solar.0.4.0-dev").builds[0]).toEqual({
+      version: "0.8.40+commit.12345678.solar.0.4.0-dev",
+      foundryRelease: "v1.12.0",
+    });
+  });
+});
+
 describe("compareVersions", () => {
   it("compares numbers and puts a prerelease before its release", () => {
     expect(["0.10.0", "0.3.1", "0.3.1-dev", "v0.9.0"].sort(compareVersions)).toEqual([
