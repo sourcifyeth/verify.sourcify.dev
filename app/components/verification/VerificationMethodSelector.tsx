@@ -1,18 +1,20 @@
 import { Tooltip as ReactTooltip } from "react-tooltip";
 import { useState, useEffect } from "react";
 import { MdInfo } from "react-icons/md";
-import { verificationMethods, frameworkMethods, frameworkMessages } from "../../data/verificationMethods";
-import type { Language, SelectedMethod } from "../../types/verification";
+import { getVerificationMethods, frameworkMethods, frameworkMessages } from "../../data/verificationMethods";
+import type { Language, SelectedMethod, SolidityCompiler } from "../../types/verification";
 import VerificationWarning from "./VerificationWarning";
 
 interface VerificationMethodSelectorProps {
   selectedLanguage: Language | null;
+  solidityCompiler: SolidityCompiler;
   selectedMethod: SelectedMethod | "";
   onMethodSelect: (method: SelectedMethod) => void;
 }
 
 export default function VerificationMethodSelector({
   selectedLanguage,
+  solidityCompiler,
   selectedMethod,
   onMethodSelect,
 }: VerificationMethodSelectorProps) {
@@ -21,7 +23,7 @@ export default function VerificationMethodSelector({
   
   if (!selectedLanguage) return null;
 
-  const methods = verificationMethods[selectedLanguage as keyof typeof verificationMethods];
+  const methods = getVerificationMethods(selectedLanguage, solidityCompiler);
   
   // Update lastFrameworkMethod when a framework method is selected
   useEffect(() => {
@@ -38,10 +40,7 @@ export default function VerificationMethodSelector({
 
   // Get the warning for the selected method
   const selectedMethodWarning =
-    selectedMethod && selectedLanguage
-      ? verificationMethods[selectedLanguage as keyof typeof verificationMethods]?.find((m) => m.id === selectedMethod)
-          ?.warning
-      : null;
+    methods.find((m) => m.id === selectedMethod)?.warning;
 
   // Get the framework message for the selected framework (or the active framework in build-info mode)
   const selectedFrameworkMessage = (isFrameworkMethod && frameworkMessages[selectedMethod]) || 
@@ -54,7 +53,7 @@ export default function VerificationMethodSelector({
     <div>
       <label className="block text-base font-semibold text-gray-900 mb-2">Verification Method</label>
       <div className="flex flex-wrap gap-4">
-        {methods?.map((method) => (
+        {methods.map((method) => (
           <button
             key={method.id}
             type="button"

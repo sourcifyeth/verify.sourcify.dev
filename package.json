@@ -6,6 +6,7 @@
     "build": "react-router build",
     "dev": "react-router dev --host 0.0.0.0",
     "start": "serve -s build/client",
+    "test": "vitest run",
     "typecheck": "react-router typegen && tsc"
   },
   "dependencies": {
@@ -35,7 +36,8 @@
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vite": "6.4.6",
-    "vite-tsconfig-paths": "5.1.4"
+    "vite-tsconfig-paths": "5.1.4",
+    "vitest": "3.2.7"
   },
   "overrides": {
     "bn.js": "5.2.5",

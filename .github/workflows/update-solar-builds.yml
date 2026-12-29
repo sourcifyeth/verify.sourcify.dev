@@ -1,0 +1,104 @@
+name: Update Solar builds
+
+# Publishes the list of Solar versions for the compiler picker, and the Solar builds that Foundry ships
+# but Solar did not release. The Sourcify server compiles with these builds. See scripts/update-solar-builds.mjs.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "Check all releases again and upload missing builds"
+        type: boolean
+        default: false
+  # Checks all releases but publishes nothing
+  pull_request:
+    paths:
+      - ".github/workflows/update-solar-builds.yml"
+      - "scripts/update-solar-builds.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-solar-builds-${{ github.ref }}
+
+jobs:
+  # Runs the downloaded binaries, so this job gets no access to Google Cloud
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      publish: ${{ steps.update.outputs.publish }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610 # v3.9.1
+        with:
+          node-version: "22.4.0"
+
+      - name: Find new builds
+        id: update
+        run: node scripts/update-solar-builds.mjs dist $ALL
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ALL: ${{ (inputs.all || github.event_name == 'pull_request') && '--all' || '' }}
+
+      - name: Keep the files for the publish job
+        if: steps.update.outputs.publish == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: solar-builds
+          path: dist
+          retention-days: 7
+
+      - name: Fail if a release could not be checked
+        if: steps.update.outputs.failed == 'true'
+        run: exit 1
+
+  publish:
+    needs: collect
+    # Also after a failed release check, to publish the releases that passed
+    if: ${{ !cancelled() && needs.collect.outputs.publish == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/staging' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Get the files
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: solar-builds
+          path: dist
+
+      - name: Check the file names
+        run: |
+          find dist -type f | while read -r file; do
+            [[ "$file" =~ ^dist/(list\.json|solar/solar-x86_64-unknown-linux-musl-v[0-9.]+-[0-9A-Za-z.-]+\+commit\.[0-9a-f]{8})$ ]] \
+              || { echo "::error::Unexpected file $file"; exit 1; }
+          done
+
+      - name: Log in to Google Cloud
+        uses: "google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed" # v2.1.13
+        with:
+          workload_identity_provider: "projects/1019539084286/locations/global/workloadIdentityPools/github/providers/sourcify"
+          service_account: "solar-builds-publisher@sourcify-project.iam.gserviceaccount.com"
+
+      # The builds go first, so the list never names a build that the server cannot download.
+      # A published build is never replaced.
+      - name: Upload the builds
+        run: |
+          shopt -s nullglob
+          files=(dist/solar/*)
+          if (( ${#files[@]} )); then
+            gcloud storage cp --no-clobber "${files[@]}" gs://solar-dev-binary/solar/
+          fi
+
+      - name: Upload the list
+        run: gcloud storage cp --cache-control="public, max-age=300" dist/list.json gs://solar-dev-binary/list.json

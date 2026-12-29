@@ -17,6 +17,13 @@ export interface FeVersion {
   isPrerelease: boolean;
 }
 
+// An entry of the list that .github/workflows/update-solar-builds.yml publishes
+export interface SolarVersion {
+  version: string;
+  // The Foundry release that ships this build, set only for builds that are not a Solar release
+  foundryRelease?: string;
+}
+
 interface CompilerVersionsContextType {
   // Solidity versions
   solidityVersions: SolidityVersion[];
@@ -30,13 +37,18 @@ interface CompilerVersionsContextType {
   feVersions: FeVersion[];
   officialFeVersions: FeVersion[];
 
+  // Solar versions, a second compiler for Solidity
+  solarVersions: SolarVersion[];
+
   // Loading states
   isSolidityLoading: boolean;
+  isSolarLoading: boolean;
   isVyperLoading: boolean;
   isFeLoading: boolean;
 
   // Error states
   solidityError: string | null;
+  solarError: string | null;
   vyperError: string | null;
   feError: string | null;
 }
@@ -45,6 +57,8 @@ const CompilerVersionsContext = createContext<CompilerVersionsContextType | unde
 
 const SOLC_VERSIONS_LIST_URL = "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/bin/list.txt";
 const VYPER_VERSIONS_LIST_URL = "https://vyper-releases-mirror.hardhat.org/list.json";
+// Solar publishes no list with its full versions, so Sourcify keeps one next to its copies of Solar builds
+const SOLAR_VERSIONS_LIST_URL = "https://storage.googleapis.com/solar-dev-binary/list.json";
 const FE_VERSIONS_LIST_URL = "https://api.github.com/repos/argotorg/fe/releases";
 
 function formatSolidityVersionName(filename: string): SolidityVersion {
@@ -81,10 +95,14 @@ export function CompilerVersionsProvider({ children }: { children: React.ReactNo
   const [feVersions, setFeVersions] = useState<FeVersion[]>([]);
   const [officialFeVersions, setOfficialFeVersions] = useState<FeVersion[]>([]);
 
+  const [solarVersions, setSolarVersions] = useState<SolarVersion[]>([]);
+
   const [isSolidityLoading, setIsSolidityLoading] = useState(true);
+  const [isSolarLoading, setIsSolarLoading] = useState(true);
   const [isVyperLoading, setIsVyperLoading] = useState(true);
   const [isFeLoading, setIsFeLoading] = useState(true);
   const [solidityError, setSolidityError] = useState<string | null>(null);
+  const [solarError, setSolarError] = useState<string | null>(null);
   const [vyperError, setVyperError] = useState<string | null>(null);
   const [feError, setFeError] = useState<string | null>(null);
 
@@ -106,6 +124,24 @@ export function CompilerVersionsProvider({ children }: { children: React.ReactNo
         console.error("Failed to fetch Solidity versions:", error);
         setIsSolidityLoading(false);
         setSolidityError("Failed to fetch Solidity compiler versions");
+      });
+  }, []);
+
+  // Fetch Solar versions
+  useEffect(() => {
+    fetch(SOLAR_VERSIONS_LIST_URL)
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((data: { builds: SolarVersion[] }) => {
+        setSolarVersions(data.builds);
+        setIsSolarLoading(false);
+      })
+      .catch((error) => {
+        console.error("Failed to fetch Solar versions:", error);
+        setIsSolarLoading(false);
+        setSolarError("Failed to fetch Solar compiler versions");
       });
   }, []);
 
@@ -173,10 +209,13 @@ export function CompilerVersionsProvider({ children }: { children: React.ReactNo
         officialVyperVersions,
         feVersions,
         officialFeVersions,
+        solarVersions,
         isSolidityLoading,
+        isSolarLoading,
         isVyperLoading,
         isFeLoading,
         solidityError,
+        solarError,
         vyperError,
         feError,
       }}
