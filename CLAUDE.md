@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run build` - Build for production (outputs to `build/` directory)
 - `npm start` - Start production server
 - `npm run typecheck` - Run TypeScript type checking
+- `npm test` - Run the unit tests (Vitest)
 
 ## Architecture Overview
 
@@ -62,6 +63,8 @@ This is a React Router v7 SPA application for smart contract verification using 
 - Auto-populates compiler version from build-info metadata
 - Validates build-info structure and provides helpful error messages
 - Integrates seamlessly with existing std-json submission flow
+
+**Solar**: Solar is a second compiler for Solidity (`SolidityCompiler` type). The server selects it by the version string `<solc>+commit.<sha8>.solar.<version>`, only for standard JSON input, so the metadata.json method is hidden for Solar. The version list comes from the bucket `solar-dev-binary`, which `.github/workflows/update-solar-builds.yml` updates with `scripts/update-solar-builds.mjs`.
 
 **Type Safety**: Strong TypeScript typing throughout:
 - `SelectedMethod` union type combines verification methods and framework methods

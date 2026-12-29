@@ -1,10 +1,12 @@
 import { useState } from "react";
-import type { Language, SubmissionResult, SelectedMethod } from "../types/verification";
+import { isSolarVersion } from "../utils/solarVersion";
+import type { Language, SolidityCompiler, SubmissionResult, SelectedMethod } from "../types/verification";
 
 export function useVerificationState() {
   const [selectedChainId, setSelectedChainId] = useState<string>("");
   const [contractAddress, setContractAddress] = useState<string>("");
   const [selectedLanguage, setSelectedLanguage] = useState<Language | null>(null);
+  const [solidityCompiler, setSolidityCompiler] = useState<SolidityCompiler>("solc");
   const [selectedMethod, setSelectedMethod] = useState<SelectedMethod | "">("");
   const [selectedCompilerVersion, setSelectedCompilerVersion] = useState<string>("");
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
@@ -29,6 +31,7 @@ export function useVerificationState() {
 
   const handleLanguageSelect = (language: Language) => {
     setSelectedLanguage(language);
+    setSolidityCompiler("solc"); // Reset Solidity compiler when language changes
     setSelectedMethod(""); // Reset method when language changes
     setSelectedCompilerVersion(""); // Reset compiler version when language changes
     setUploadedFiles([]); // Reset files when language changes
@@ -39,7 +42,17 @@ export function useVerificationState() {
     setContractIdentifier(""); // Reset contract identifier when language changes
   };
 
-  const handleMethodSelect = (method: SelectedMethod) => {
+  const handleSolidityCompilerSelect = (compiler: SolidityCompiler) => {
+    if (compiler === solidityCompiler) return;
+    setSolidityCompiler(compiler);
+    setSelectedCompilerVersion(""); // The version lists of the compilers differ
+    // The server does not support Solar on the metadata.json endpoint
+    if (compiler === "solar" && selectedMethod === "metadata-json") {
+      handleMethodSelect("");
+    }
+  };
+
+  const handleMethodSelect = (method: SelectedMethod | "") => {
     setSelectedMethod(method);
     setSelectedCompilerVersion(""); // Reset compiler version when method changes
     setUploadedFiles([]); // Reset files when method changes
@@ -47,6 +60,12 @@ export function useVerificationState() {
   };
 
   const handleCompilerVersionSelect = (version: string) => {
+    setSelectedCompilerVersion(version);
+  };
+
+  // Selects the version from a build-info file together with the compiler that it belongs to
+  const handleImportedCompilerVersion = (version: string) => {
+    setSolidityCompiler(isSolarVersion(version) ? "solar" : "solc");
     setSelectedCompilerVersion(version);
   };
 
@@ -86,6 +105,7 @@ export function useVerificationState() {
     selectedChainId,
     contractAddress,
     selectedLanguage,
+    solidityCompiler,
     selectedMethod,
     selectedCompilerVersion,
     uploadedFiles,
@@ -98,8 +118,10 @@ export function useVerificationState() {
     handleChainIdChange,
     handleContractAddressChange,
     handleLanguageSelect,
+    handleSolidityCompilerSelect,
     handleMethodSelect,
     handleCompilerVersionSelect,
+    handleImportedCompilerVersion,
     handleFilesChange,
     handleMetadataFileChange,
     handleEvmVersionChange,
