@@ -1,3 +1,4 @@
+import { isSolarVersion, namesSolar } from "./solarVersion";
 import type { SolidityVersion, VyperVersion } from "../contexts/CompilerVersionsContext";
 
 interface BuildInfoInput {
@@ -69,6 +70,12 @@ export function extractCompilerVersion(
   // Try solcLongVersion first (can be short like "0.8.19" or long like "0.8.19+commit.7dd6d404")
   if (buildInfo.solcLongVersion) {
     const longVersion = buildInfo.solcLongVersion;
+
+    // Forge writes the full Solar version, which the server takes as it is. Do not fall back to
+    // solcVersion: it names only the solc version that Solar emulates and would select solc.
+    if (namesSolar(longVersion)) {
+      return isSolarVersion(longVersion) ? longVersion : null;
+    }
     
     // Try to find exact match first
     const exactMatch = availableVersions.find(v => {

@@ -2,6 +2,7 @@ import { useChains } from "../contexts/ChainsContext";
 import { useVerificationState } from "../hooks/useVerificationState";
 import { useFormValidation } from "../hooks/useFormValidation";
 import LanguageSelector from "./verification/LanguageSelector";
+import SolidityCompilerSelector from "./verification/SolidityCompilerSelector";
 import VerificationMethodSelector from "./verification/VerificationMethodSelector";
 import ChainAndAddress from "./verification/ChainAndAddress";
 import CompilerSelector from "./verification/CompilerSelector";
@@ -83,7 +84,7 @@ export default function VerificationForm({ preselectedChainId, preselectedAddres
 
       // Auto-populate compiler version if available
       if (parseResult.compilerVersion) {
-        handleCompilerVersionSelect(parseResult.compilerVersion);
+        handleImportedCompilerVersion(parseResult.compilerVersion);
       }
 
       // Create a std-json file from the parsed build-info and store in regular uploadedFiles
@@ -104,6 +105,7 @@ export default function VerificationForm({ preselectedChainId, preselectedAddres
     selectedChainId,
     contractAddress,
     selectedLanguage,
+    solidityCompiler,
     selectedMethod,
     selectedCompilerVersion,
     uploadedFiles,
@@ -116,8 +118,10 @@ export default function VerificationForm({ preselectedChainId, preselectedAddres
     handleChainIdChange,
     handleContractAddressChange,
     handleLanguageSelect,
+    handleSolidityCompilerSelect,
     handleMethodSelect,
     handleCompilerVersionSelect,
+    handleImportedCompilerVersion,
     handleFilesChange,
     handleMetadataFileChange,
     handleEvmVersionChange,
@@ -396,9 +400,17 @@ export default function VerificationForm({ preselectedChainId, preselectedAddres
 
           <LanguageSelector selectedLanguage={selectedLanguage} onLanguageSelect={handleLanguageSelect} />
 
+          {selectedLanguage === "solidity" && (
+            <SolidityCompilerSelector
+              selectedCompiler={solidityCompiler}
+              onCompilerSelect={handleSolidityCompilerSelect}
+            />
+          )}
+
           {selectedLanguage && (
             <VerificationMethodSelector
               selectedLanguage={selectedLanguage}
+              solidityCompiler={solidityCompiler}
               selectedMethod={selectedMethod}
               onMethodSelect={handleMethodSelect}
             />
@@ -451,6 +463,7 @@ export default function VerificationForm({ preselectedChainId, preselectedAddres
 
           <CompilerSelector
             language={selectedLanguage}
+            solidityCompiler={solidityCompiler}
             selectedMethod={selectedMethod}
             selectedVersion={selectedCompilerVersion}
             onVersionSelect={handleCompilerVersionSelect}

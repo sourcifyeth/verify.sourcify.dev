@@ -4,6 +4,8 @@ import type {
   FrameworkMethodObject,
   VerificationMethods,
   FrameworkMessages,
+  Language,
+  SolidityCompiler,
 } from "../types/verification";
 
 export const flatteningWarning = (
@@ -55,6 +57,15 @@ export const verificationMethods: VerificationMethods = {
   vyper: baseVerificationMethods,
   fe: baseVerificationMethods,
 };
+
+export function getVerificationMethods(
+  language: Language,
+  solidityCompiler: SolidityCompiler
+): VerificationMethodObject[] {
+  // The server does not support Solar on the metadata.json endpoint
+  if (language === "solidity" && solidityCompiler === "solar") return baseVerificationMethods;
+  return verificationMethods[language];
+}
 
 export const frameworkMethods: FrameworkMethodObject[] = [
   {

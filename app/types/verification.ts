@@ -1,5 +1,8 @@
 export type Language = "solidity" | "vyper" | "fe";
 
+// Compilers for Solidity. The server selects Solar by the compiler version.
+export type SolidityCompiler = "solc" | "solar";
+
 // Verification method IDs
 export type VerificationMethod = "single-file" | "multiple-files" | "std-json" | "metadata-json" | "build-info";
 

@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { useCompilerVersions } from "../../contexts/CompilerVersionsContext";
-import type { SolidityVersion, VyperVersion, FeVersion } from "../../contexts/CompilerVersionsContext";
-import type { Language, SelectedMethod } from "../../types/verification";
+import type { SolidityVersion, VyperVersion, FeVersion, SolarVersion } from "../../contexts/CompilerVersionsContext";
+import type { Language, SelectedMethod, SolidityCompiler } from "../../types/verification";
 
 interface CompilerSelectorProps {
   language: Language | null;
+  solidityCompiler: SolidityCompiler;
   selectedMethod: SelectedMethod | "";
   selectedVersion?: string;
   onVersionSelect: (version: string) => void;
@@ -12,6 +13,7 @@ interface CompilerSelectorProps {
 
 export default function CompilerSelector({
   language,
+  solidityCompiler,
   selectedMethod,
   selectedVersion,
   onVersionSelect,
@@ -23,10 +25,13 @@ export default function CompilerSelector({
     officialVyperVersions,
     feVersions,
     officialFeVersions,
+    solarVersions,
     isSolidityLoading,
+    isSolarLoading,
     isVyperLoading,
     isFeLoading,
     solidityError,
+    solarError,
     vyperError,
     feError,
   } = useCompilerVersions();
@@ -47,8 +52,10 @@ export default function CompilerSelector({
     return null;
   }
 
-  const isLoading = language === "solidity" ? isSolidityLoading : language === "vyper" ? isVyperLoading : isFeLoading;
-  const compilerError = language === "solidity" ? solidityError : language === "vyper" ? vyperError : feError;
+  const isSolar = language === "solidity" && solidityCompiler === "solar";
+  // A version from a build-info file does not need the list
+  const isLoading = isSolar ? isSolarLoading && !selectedVersion : language === "solidity" ? isSolidityLoading : language === "vyper" ? isVyperLoading : isFeLoading;
+  const compilerError = isSolar ? (selectedVersion ? null : solarError) : language === "solidity" ? solidityError : language === "vyper" ? vyperError : feError;
 
   if (isLoading) {
     return (
@@ -74,7 +81,11 @@ export default function CompilerSelector({
   }
 
   const getVersionsToShow = () => {
-    if (language === "solidity") {
+    if (isSolar) {
+      // A build-info file can name a build that is not in the list, keep it visible
+      const isListed = !selectedVersion || solarVersions.some(({ version }) => version === selectedVersion);
+      return isListed ? solarVersions : [{ version: selectedVersion }, ...solarVersions];
+    } else if (language === "solidity") {
       return showNightlyBuilds ? solidityVersions : officialSolidityVersions;
     } else if (language === "vyper") {
       return showPrereleases ? vyperVersions : officialVyperVersions;
@@ -85,8 +96,11 @@ export default function CompilerSelector({
 
   const versionsToShow = getVersionsToShow();
 
-  const formatVersionForDisplay = (version: SolidityVersion | VyperVersion | FeVersion) => {
-    if (language === "solidity") {
+  const formatVersionForDisplay = (version: SolidityVersion | VyperVersion | FeVersion | SolarVersion) => {
+    if (isSolar) {
+      const { version: name, foundryRelease } = version as SolarVersion;
+      return foundryRelease ? `${name} (development build, Foundry ${foundryRelease})` : name;
+    } else if (language === "solidity") {
       return (version as SolidityVersion).version;
     } else if (language === "vyper") {
       return (version as VyperVersion).longVersion;
@@ -95,7 +109,7 @@ export default function CompilerSelector({
     }
   };
 
-  const getVersionValue = (version: SolidityVersion | VyperVersion | FeVersion) => {
+  const getVersionValue = (version: SolidityVersion | VyperVersion | FeVersion | SolarVersion) => {
     if (language === "solidity") {
       return (version as SolidityVersion).version;
     } else if (language === "vyper") {
@@ -138,7 +152,7 @@ export default function CompilerSelector({
           </div>
         </div>
 
-        {language !== "fe" && (
+        {language !== "fe" && !isSolar && (
           <div className="flex items-center">
             <input
               type="checkbox"
