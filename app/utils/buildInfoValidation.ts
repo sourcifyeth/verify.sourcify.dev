@@ -67,6 +67,9 @@ export function extractCompilerVersion(
   buildInfo: BuildInfoFile,
   availableVersions: (SolidityVersion | VyperVersion)[]
 ): string | null {
+  // The version of a Vyper entry is the short one, only its longVersion has the commit
+  const versions = availableVersions.map((entry) => ("longVersion" in entry ? entry.longVersion : entry.version));
+
   // Try solcLongVersion first (can be short like "0.8.19" or long like "0.8.19+commit.7dd6d404")
   if (buildInfo.solcLongVersion) {
     const longVersion = buildInfo.solcLongVersion;
@@ -77,53 +80,30 @@ export function extractCompilerVersion(
       return isSolarVersion(longVersion) ? longVersion : null;
     }
     
-    // Try to find exact match first
-    const exactMatch = availableVersions.find(v => {
-      if ('version' in v) {
-        return (v as SolidityVersion).version === longVersion;
-      } else {
-        return (v as VyperVersion).longVersion === longVersion;
-      }
-    });
-    
-    if (exactMatch) {
-      return 'version' in exactMatch ? (exactMatch as SolidityVersion).version : (exactMatch as VyperVersion).longVersion;
+    // Try to find exact match first, without the platform of a native solc (like ".Linux.gcc")
+    const fullVersion = longVersion.replace(/(\+commit\.[0-9a-f]{8})\..*$/, "$1");
+    if (versions.includes(fullVersion)) {
+      return fullVersion;
     }
-    
+
     // If longVersion is short (like "0.8.19"), try to find a match with that base version
     if (!longVersion.includes('+commit')) {
-      const baseVersionMatch = availableVersions.find(v => {
-        if ('version' in v) {
-          return (v as SolidityVersion).version.startsWith(longVersion + '+commit');
-        } else {
-          return (v as VyperVersion).longVersion.startsWith(longVersion + '+commit');
-        }
-      });
-      
-      if (baseVersionMatch) {
-        return 'version' in baseVersionMatch ? (baseVersionMatch as SolidityVersion).version : (baseVersionMatch as VyperVersion).longVersion;
+      const match = versions.find((version) => version.startsWith(longVersion + '+commit'));
+      if (match) {
+        return match;
       }
     }
   }
-  
+
   // Fallback to solcVersion if solcLongVersion not found or not matched
   if (buildInfo.solcVersion) {
-    const shortVersion = buildInfo.solcVersion;
-    
     // Compare up to the commit, because 0.8.39 also starts with 0.8.3
-    const match = availableVersions.find(v => {
-      if ('version' in v) {
-        return (v as SolidityVersion).version.startsWith(shortVersion + '+commit');
-      } else {
-        return (v as VyperVersion).longVersion.startsWith(shortVersion + '+commit');
-      }
-    });
-    
+    const match = versions.find((version) => version.startsWith(buildInfo.solcVersion + '+commit'));
     if (match) {
-      return 'version' in match ? (match as SolidityVersion).version : (match as VyperVersion).longVersion;
+      return match;
     }
   }
-  
+
   return null;
 }
 
